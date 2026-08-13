@@ -26,6 +26,17 @@ jobs:
     permissions:
       contents: write
 
+    services:
+      mongodb:
+        image: mongo:7
+        ports:
+          - 27017:27017
+        options: >-
+          --health-cmd "mongosh --eval 'db.runCommand(\"ping\")' || mongo --eval 'db.runCommand(\"ping\")'"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
     steps:
       - name: Checkout Code
         uses: actions/checkout@v4
@@ -47,7 +58,7 @@ jobs:
         run: npm audit --audit-level=high || true
 
       - name: Run Test Suite
-        run: npm test || true
+        run: npm test
         env:
           NODE_ENV: test
           DATABASE: mongodb://localhost:27017/test_db
