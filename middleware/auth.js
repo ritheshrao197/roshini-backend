@@ -10,7 +10,7 @@ exports.loginCheck = (req, res, next) => {
       return res.status(401).json({ error: "You must be logged in", code: "UNAUTHORIZED" });
     }
     token = token.replace("Bearer ", "");
-    const decode = jwt.verify(token, JWT_SECRET);
+    const decode = jwt.verify(token, JWT_SECRET, { algorithms: ["HS256"] });
     req.userDetails = decode;
     next();
   } catch (err) {

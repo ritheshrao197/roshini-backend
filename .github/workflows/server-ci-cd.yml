@@ -26,17 +26,6 @@ jobs:
     permissions:
       contents: write
 
-    services:
-      mongodb:
-        image: mongo:7
-        ports:
-          - 27017:27017
-        options: >-
-          --health-cmd "mongosh --eval 'db.runCommand(\"ping\")' || mongo --eval 'db.runCommand(\"ping\")'"
-          --health-interval 10s
-          --health-timeout 5s
-          --health-retries 5
-
     steps:
       - name: Checkout Code
         uses: actions/checkout@v4
@@ -57,11 +46,28 @@ jobs:
       - name: Security Check (Dependency Audit)
         run: npm audit --audit-level=high || true
 
+      # Mongoose sessions/transactions (used by the payment success/failure flow)
+      # require a replica set — a plain standalone mongod will not support them.
+      # GitHub's `services:` block can't pass --replSet to the container, so we
+      # start and initiate it manually instead.
+      - name: Start MongoDB (single-node replica set)
+        run: |
+          docker run -d --name mongodb -p 27017:27017 mongo:7 --replSet rs0
+          echo "Waiting for MongoDB to accept connections..."
+          until docker exec mongodb mongosh --quiet --eval "db.runCommand('ping')" >/dev/null 2>&1; do
+            sleep 1
+          done
+          docker exec mongodb mongosh --quiet --eval "rs.initiate({_id: 'rs0', members: [{_id: 0, host: '127.0.0.1:27017'}]})"
+          echo "Waiting for replica set to elect a primary..."
+          until docker exec mongodb mongosh --quiet --eval "rs.status().members[0].stateStr" 2>/dev/null | grep -q PRIMARY; do
+            sleep 1
+          done
+
       - name: Run Test Suite
         run: npm test
         env:
           NODE_ENV: test
-          DATABASE: mongodb://localhost:27017/test_db
+          DATABASE: mongodb://localhost:27017/test_db?replicaSet=rs0
           JWT_SECRET: test_secret_token_jwt_goes_here_long_enough
 
       - name: Calculate Version & Generate Build Metadata

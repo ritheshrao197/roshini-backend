@@ -25,7 +25,7 @@ const authorize = (allowedRoles = []) => {
 
       let decoded;
       try {
-        decoded = jwt.verify(token, JWT_SECRET);
+        decoded = jwt.verify(token, JWT_SECRET, { algorithms: ["HS256"] });
       } catch (err) {
         if (err.name === "TokenExpiredError") {
           return res.status(401).json({

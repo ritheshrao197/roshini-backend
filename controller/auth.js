@@ -163,7 +163,7 @@ class Auth {
           JWT_SECRET,
           { expiresIn: "7d" }
         );
-        const encode = jwt.verify(accessToken, JWT_SECRET);
+        const encode = jwt.verify(accessToken, JWT_SECRET, { algorithms: ["HS256"] });
 
         // Generate Refresh Token (30 days)
         const newRefreshToken = crypto.randomBytes(40).toString("hex");
@@ -290,7 +290,7 @@ class Auth {
 
       return res.json({
         token: newAccessToken,
-        user: jwt.verify(newAccessToken, JWT_SECRET),
+        user: jwt.verify(newAccessToken, JWT_SECRET, { algorithms: ["HS256"] }),
       });
     } catch (err) {
       console.error("[AuthController] Refresh token rotation error:", err);
