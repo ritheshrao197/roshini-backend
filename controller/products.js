@@ -2,6 +2,7 @@ const productModel = require("../models/products");
 const fs = require("fs");
 const path = require("path");
 const { uploadImage, deleteImage } = require("../services/cloudinaryUpload");
+const logger = require("../config/logger");
 
 const PRODUCT_LIST_SELECT = [
   "pName",
@@ -69,6 +70,29 @@ class Product {
       }
     } catch (err) {
       console.error("[ProductController] getAllProduct error:", err);
+    }
+  }
+
+  async getAllAdminProducts(req, res) {
+    try {
+      let Products = await productModel
+        .find({ isDeleted: { $ne: true } })
+        .select(PRODUCT_LIST_SELECT)
+        .populate("pCategory", "_id cName")
+        .sort({ featured: -1, _id: -1 })
+        .lean();
+
+      Products = Products.map((product) => ({
+        ...product,
+        pImages: Array.isArray(product.images)
+          ? product.images.map((img) => img.secureUrl).filter(Boolean)
+          : [],
+      }));
+
+      return res.json({ Products });
+    } catch (err) {
+      logger.error({ err }, "getAllAdminProducts error");
+      return res.status(500).json({ error: "Internal server error" });
     }
   }
 
@@ -632,6 +656,43 @@ class Product {
       } catch (err) {
         console.error("[ProductController] postRestoreProduct error:", err);
       }
+    }
+  }
+
+  async patchProductStatus(req, res) {
+    const { id } = req.params;
+    const { pStatus } = req.body;
+    const ALLOWED_STATUSES = ["Active", "Draft", "Out of Stock", "Disabled"];
+
+    if (!ALLOWED_STATUSES.includes(pStatus)) {
+      return res.status(400).json({ error: "Invalid status value" });
+    }
+
+    try {
+      const existingProduct = await productModel.findById(id);
+      if (!existingProduct) {
+        return res.status(404).json({ error: "Product not found" });
+      }
+
+      const updated = await productModel.findByIdAndUpdate(
+        id,
+        {
+          pStatus,
+          $push: {
+            auditLog: {
+              action: "STATUS_CHANGE",
+              details: `Status modified from ${existingProduct.pStatus} to ${pStatus}`,
+              performedBy: "Admin",
+            },
+          },
+        },
+        { new: true }
+      );
+
+      return res.json({ success: "Product status updated successfully", product: updated });
+    } catch (err) {
+      logger.error({ err }, "patchProductStatus error");
+      return res.status(500).json({ error: "Internal server error" });
     }
   }
 
