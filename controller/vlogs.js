@@ -1,6 +1,7 @@
 const vlogModel = require("../models/vlogs");
 const vlogCategoryModel = require("../models/vlogCategories");
 const vlogTagModel = require("../models/vlogTags");
+const logger = require("../config/logger");
 const { uploadImage, deleteImage, replaceImage } = require("../services/cloudinaryUpload");
 const fs = require("fs");
 
@@ -107,7 +108,7 @@ class Vlog {
         currentPage: page,
       });
     } catch (err) {
-      console.log(err);
+      logger.error({ err });
       return res.status(500).json({ error: "Internal server error" });
     }
   }
@@ -131,7 +132,7 @@ class Vlog {
       }
       return res.status(404).json({ error: "Vlog not found" });
     } catch (err) {
-      console.log(err);
+      logger.error({ err });
       return res.status(500).json({ error: "Internal server error" });
     }
   }
@@ -147,7 +148,7 @@ class Vlog {
         .exec();
       return res.json({ vlogs: vlogs.map(toVlogListItem) });
     } catch (err) {
-      console.log(err);
+      logger.error({ err });
       return res.status(500).json({ error: "Internal server error" });
     }
   }
@@ -163,7 +164,7 @@ class Vlog {
         .exec();
       return res.json({ vlogs: vlogs.map(toVlogListItem) });
     } catch (err) {
-      console.log(err);
+      logger.error({ err });
       return res.status(500).json({ error: "Internal server error" });
     }
   }
@@ -179,7 +180,7 @@ class Vlog {
         .exec();
       return res.json({ vlogs: vlogs.map(toVlogListItem) });
     } catch (err) {
-      console.log(err);
+      logger.error({ err });
       return res.status(500).json({ error: "Internal server error" });
     }
   }
@@ -214,7 +215,7 @@ class Vlog {
         currentPage: page,
       });
     } catch (err) {
-      console.log(err);
+      logger.error({ err });
       return res.status(500).json({ error: "Internal server error" });
     }
   }
@@ -256,7 +257,7 @@ class Vlog {
         currentPage: page,
       });
     } catch (err) {
-      console.log(err);
+      logger.error({ err });
       return res.status(500).json({ error: "Internal server error" });
     }
   }
@@ -273,7 +274,7 @@ class Vlog {
         .exec();
       return res.json({ vlogs });
     } catch (err) {
-      console.log(err);
+      logger.error({ err });
       return res.status(500).json({ error: "Internal server error" });
     }
   }
@@ -406,7 +407,7 @@ class Vlog {
         return res.json({ success: "Vlog created successfully", vlog: save });
       }
     } catch (err) {
-      console.log(err);
+      logger.error({ err });
       if (uploaded) {
         try { await deleteImage(uploaded.publicId); } catch(e) {}
       }
@@ -561,7 +562,7 @@ class Vlog {
         return res.json({ success: "Vlog updated successfully", vlog: updatedVlog });
       }
     } catch (err) {
-      console.log(err);
+      logger.error({ err });
       if (uploaded) {
         try { await deleteImage(uploaded.publicId); } catch(e) {}
       }
@@ -589,7 +590,7 @@ class Vlog {
       }
       return res.status(404).json({ error: "Vlog not found" });
     } catch (err) {
-      console.log(err);
+      logger.error({ err });
       return res.status(500).json({ error: "Internal server error" });
     }
   }
@@ -615,7 +616,7 @@ class Vlog {
       }
       return res.status(404).json({ error: "Vlog not found" });
     } catch (err) {
-      console.log(err);
+      logger.error({ err });
       return res.status(500).json({ error: "Internal server error" });
     }
   }
@@ -649,7 +650,7 @@ class Vlog {
       );
       return res.json({ success: "Vlog status updated successfully", vlog: updatedVlog });
     } catch (err) {
-      console.log(err);
+      logger.error({ err });
       return res.status(500).json({ error: "Internal server error" });
     }
   }
@@ -1147,7 +1148,7 @@ class Vlog {
       }
       return res.status(404).json({ error: "Vlog not found" });
     } catch (err) {
-      console.log(err);
+      logger.error({ err });
       return res.status(500).json({ error: "Internal server error" });
     }
   }
@@ -1181,7 +1182,7 @@ class Vlog {
       
       return res.json({ related });
     } catch (err) {
-      console.log(err);
+      logger.error({ err });
       return res.status(500).json({ error: "Internal server error" });
     }
   }

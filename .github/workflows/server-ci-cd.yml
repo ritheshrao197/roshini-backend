@@ -44,7 +44,7 @@ jobs:
         run: npm ci
 
       - name: Security Check (Dependency Audit)
-        run: npm audit --audit-level=high || true
+        run: npm audit --audit-level=high
 
       # Mongoose sessions/transactions (used by the payment success/failure flow)
       # require a replica set — a plain standalone mongod will not support them.

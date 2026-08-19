@@ -1,4 +1,5 @@
 const websiteSectionModel = require("../models/websiteSections");
+const logger = require("../config/logger");
 
 const DEFAULT_SECTIONS = [
   { sectionId: "hero", name: "Hero Slider", displayOrder: 1 },
@@ -32,7 +33,7 @@ class WebsiteSectionsController {
 
       return res.json({ sections });
     } catch (err) {
-      console.log("getSections error:", err);
+      logger.error({ err }, "getSections error");
       return res.status(500).json({ error: "Internal server error" });
     }
   }
@@ -59,7 +60,7 @@ class WebsiteSectionsController {
       
       return res.json({ success: "Sections updated successfully" });
     } catch (err) {
-      console.log("updateSections error:", err);
+      logger.error({ err }, "updateSections error");
       return res.status(500).json({ error: "Internal server error" });
     }
   }

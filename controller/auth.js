@@ -336,9 +336,7 @@ class Auth {
       // Dispatch reset link
       const clientUrl = process.env.CLIENT_URL || "http://localhost:3000";
       const resetLink = `${clientUrl}/reset-password?token=${token}&email=${encodeURIComponent(email)}`;
-      
-      console.log(`[forgotPassword] Generated reset link: ${resetLink}`);
-      
+
       await EmailService.sendPasswordReset(email, resetLink);
 
       return res.json({ success: "Password reset link has been sent to your email address." });
