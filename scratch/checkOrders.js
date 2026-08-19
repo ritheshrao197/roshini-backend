@@ -9,9 +9,6 @@ require("../models/users");
 async function check() {
   try {
     await mongoose.connect(process.env.DATABASE, {
-      useNewUrlParser: true,
-      useUnifiedTopology: true,
-      useCreateIndex: true,
     });
     console.log("Connected successfully!");
 

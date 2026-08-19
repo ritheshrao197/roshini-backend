@@ -161,9 +161,6 @@ async function seed() {
   try {
     console.log("[seedBlogs.js] Connecting to database...");
     await mongoose.connect(DATABASE, {
-      useNewUrlParser: true,
-      useUnifiedTopology: true,
-      useCreateIndex: true,
     });
     console.log("[seedBlogs.js] Connected successfully!");
 

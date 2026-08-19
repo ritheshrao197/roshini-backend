@@ -6,9 +6,6 @@ const orderController = require("../controller/orders");
 
 async function run() {
   await mongoose.connect(process.env.DATABASE, {
-    useNewUrlParser: true,
-    useUnifiedTopology: true,
-    useCreateIndex: true,
   });
   console.log("Connected!");
 

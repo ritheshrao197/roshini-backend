@@ -125,7 +125,7 @@ vlogSchema.virtual("readingTime").get(function () {
   return Math.max(1, Math.ceil(wordCount / 200));
 });
 
-vlogSchema.pre("save", function (next) {
+vlogSchema.pre("save", function () {
   if (this.status === "Published") {
     this.isPublished = true;
     if (!this.publishDate) {
@@ -134,7 +134,6 @@ vlogSchema.pre("save", function (next) {
   } else {
     this.isPublished = false;
   }
-  next();
 });
 
 const vlogModel = mongoose.model("vlogs", vlogSchema);

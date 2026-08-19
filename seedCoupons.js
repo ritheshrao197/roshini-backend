@@ -120,9 +120,6 @@ const coupons = [
 async function seed() {
     try {
         await mongoose.connect(process.env.DATABASE, {
-            useNewUrlParser: true,
-            useUnifiedTopology: true,
-            useCreateIndex: true,
         });
         console.log("Database Connected");
 
