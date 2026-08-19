@@ -793,62 +793,52 @@ class Product {
   }
 
   async postAddReview(req, res) {
-    let { pId, uId, rating, review } = req.body;
+    const { pId, rating, review, title } = req.body;
+    const uId = req.userDetails && req.userDetails._id;
     if (!pId || !rating || !review || !uId) {
-      return res.json({ error: "All filled must be required" });
-    } else {
-      let checkReviewRatingExists = await productModel.findOne({ _id: pId });
-      if (checkReviewRatingExists.pRatingsReviews.length > 0) {
-        checkReviewRatingExists.pRatingsReviews.map((item) => {
-          if (item.user === uId) {
-            return res.json({ error: "Your already reviewd the product" });
-          } else {
-            try {
-              let newRatingReview = productModel.findByIdAndUpdate(pId, {
-                $push: {
-                  pRatingsReviews: {
-                    review: review,
-                    user: uId,
-                    rating: rating,
-                  },
-                },
-              });
-              newRatingReview.exec((err, result) => {
-                if (err) {
-                  console.error("[ProductController] postAddReview error:", err);
-                }
-                return res.json({ success: "Thanks for your review" });
-              });
-            } catch (err) {
-              return res.json({ error: "Cart product wrong" });
-            }
-          }
-        });
-      } else {
-        try {
-          let newRatingReview = productModel.findByIdAndUpdate(pId, {
-            $push: {
-              pRatingsReviews: { review: review, user: uId, rating: rating },
-            },
-          });
-          newRatingReview.exec((err, result) => {
-            if (err) {
-              console.error("[ProductController] postAddReview error:", err);
-            }
-            return res.json({ success: "Thanks for your review" });
-          });
-        } catch (err) {
-          return res.json({ error: "Cart product wrong" });
-        }
+      return res.status(400).json({ error: "Rating and review are required" });
+    }
+
+    try {
+      const product = await productModel.findById(pId);
+      if (!product) {
+        return res.status(404).json({ error: "Product not found" });
       }
+
+      const alreadyReviewed = product.pRatingsReviews.some(
+        (item) => item.user && item.user.toString() === uId.toString()
+      );
+      if (alreadyReviewed) {
+        return res.status(409).json({ error: "You have already reviewed this product" });
+      }
+
+      product.pRatingsReviews.push({
+        review,
+        title,
+        user: uId,
+        rating: String(rating),
+      });
+
+      product.reviewCount = product.pRatingsReviews.length;
+      const avgRating =
+        product.pRatingsReviews.reduce((sum, r) => sum + Number(r.rating || 0), 0) /
+        product.pRatingsReviews.length;
+      product.rating = Math.round(avgRating * 10) / 10;
+
+      await product.save();
+      return res.json({ success: "Thanks for your review" });
+    } catch (err) {
+      console.error("[ProductController] postAddReview error:", err);
+      return res.status(500).json({ error: "Failed to submit review" });
     }
   }
 
   async getProductBySlug(req, res) {
     try {
       const product = await productModel.findOne({ slug: req.params.slug, pStatus: "Active" })
-        .select("pName pDescription pPrice pQuantity pCategory images pVariants slug nutritionalInfo benefits usageInstructions storageInstructions suitableFor brandName comparePrice seoTitle seoDescription")
-        .populate("pCategory", "_id cName");
+        .select("pName pDescription pPrice pQuantity pCategory images pVariants slug nutritionalInfo benefits usageInstructions storageInstructions suitableFor brandName comparePrice seoTitle seoDescription pRatingsReviews rating reviewCount")
+        .populate("pCategory", "_id cName")
+        .populate("pRatingsReviews.user", "name");
       if (!product) return res.status(404).json({ error: "Product not found" });
       return res.json({ product });
     } catch (err) {
@@ -874,23 +864,39 @@ class Product {
   }
 
   async deleteReview(req, res) {
-    let { rId, pId } = req.body;
-    if (!rId) {
-      return res.json({ message: "All filled must be required" });
-    } else {
-      try {
-        let reviewDelete = productModel.findByIdAndUpdate(pId, {
-          $pull: { pRatingsReviews: { _id: rId } },
-        });
-        reviewDelete.exec((err, result) => {
-          if (err) {
-            console.error("[ProductController] deleteReview execute error:", err);
-          }
-          return res.json({ success: "Your review is deleted" });
-        });
-      } catch (err) {
-        console.error("[ProductController] deleteReview catch error:", err);
+    const { rId, pId } = req.body;
+    const uId = req.userDetails && req.userDetails._id;
+    if (!rId || !pId || !uId) {
+      return res.status(400).json({ error: "Product ID and review ID are required" });
+    }
+
+    try {
+      const product = await productModel.findById(pId);
+      if (!product) return res.status(404).json({ error: "Product not found" });
+
+      const reviewDoc = product.pRatingsReviews.id(rId);
+      if (!reviewDoc) return res.status(404).json({ error: "Review not found" });
+
+      const isOwner = reviewDoc.user && reviewDoc.user.toString() === uId.toString();
+      if (!isOwner) {
+        return res.status(403).json({ error: "You can only delete your own review" });
       }
+
+      reviewDoc.deleteOne();
+      product.reviewCount = product.pRatingsReviews.length;
+      product.rating = product.pRatingsReviews.length
+        ? Math.round(
+            (product.pRatingsReviews.reduce((sum, r) => sum + Number(r.rating || 0), 0) /
+              product.pRatingsReviews.length) *
+              10
+          ) / 10
+        : 0;
+
+      await product.save();
+      return res.json({ success: "Your review is deleted" });
+    } catch (err) {
+      console.error("[ProductController] deleteReview error:", err);
+      return res.status(500).json({ error: "Failed to delete review" });
     }
   }
 }

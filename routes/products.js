@@ -36,7 +36,7 @@ router.post("/restore-product", loginCheck, isAdmin, clearProductCaches, product
 router.patch("/:id/status", loginCheck, isAdmin, clearProductCaches, productController.patchProductStatus);
 
 router.post("/single-product", productController.getSingleProduct);
-router.post("/add-review", validate(submitReviewSchema), clearProductCaches, productController.postAddReview);
-router.post("/delete-review", clearProductCaches, productController.deleteReview);
+router.post("/add-review", loginCheck, validate(submitReviewSchema), clearProductCaches, productController.postAddReview);
+router.post("/delete-review", loginCheck, clearProductCaches, productController.deleteReview);
 
 module.exports = router;

@@ -68,6 +68,7 @@ const createCategorySchema = z.object({
 });
 
 const submitReviewSchema = z.object({
+  pId: objectIdSchema,
   rating: z.preprocess(
     (val) => Number(val),
     z.number().min(1, "Rating must be at least 1").max(5, "Rating cannot exceed 5")
@@ -76,6 +77,7 @@ const submitReviewSchema = z.object({
     .string({ required_error: "Review is required" })
     .min(1, "Review content cannot be empty")
     .trim(),
+  title: z.string().trim().max(150).optional(),
 });
 
 module.exports = {
