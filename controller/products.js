@@ -412,7 +412,11 @@ class Product {
         productType,
         brandName: brandName || "Roshini’s Home Products",
         comparePrice: comparePrice ? Number(comparePrice) : undefined,
-        sku,
+        // sku is unique-indexed — never overwrite it with a blank value (e.g. from a
+        // caller that only sent a partial product), or the next product saved the
+        // same way collides on the unique index. Falls back to the existing value,
+        // same pattern already used for slug above.
+        sku: sku || existingProduct.sku,
         lowStockThreshold: lowStockThreshold ? Number(lowStockThreshold) : 10,
         productWeight,
         ingredients: safeJsonParse(ingredients, []),

@@ -47,6 +47,8 @@ const productSchema = new mongoose.Schema(
     pRatingsReviews: [
       {
         review: String,
+        title: String,
+        reviewerName: String,
         user: { type: ObjectId, ref: "users" },
         rating: String,
         createdAt: {
