@@ -21,9 +21,6 @@ async function seed() {
   try {
     console.log("[seedCategories.js] Connecting to database...");
     await mongoose.connect(DATABASE, {
-      useNewUrlParser: true,
-      useUnifiedTopology: true,
-      useCreateIndex: true,
     });
     console.log("[seedCategories.js] Connected successfully!");
 

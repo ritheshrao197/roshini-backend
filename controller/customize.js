@@ -4,6 +4,7 @@ const productModel = require("../models/products");
 const orderModel = require("../models/orders");
 const userModel = require("../models/users");
 const customizeModel = require("../models/customize");
+const logger = require("../config/logger");
 
 class Customize {
   async getImages(req, res) {
@@ -13,7 +14,7 @@ class Customize {
         return res.json({ Images });
       }
     } catch (err) {
-      console.log(err);
+      logger.error({ err });
     }
   }
 
@@ -32,7 +33,7 @@ class Customize {
         return res.json({ success: "Image upload successfully" });
       }
     } catch (err) {
-      console.log(err);
+      logger.error({ err });
     }
   }
 
@@ -50,13 +51,13 @@ class Customize {
           // Delete Image from uploads -> customizes folder
           fs.unlink(filePath, (err) => {
             if (err) {
-              console.log(err);
+              logger.error({ err });
             }
             return res.json({ success: "Image deleted successfully" });
           });
         }
       } catch (err) {
-        console.log(err);
+        logger.error({ err });
       }
     }
   }
@@ -71,7 +72,7 @@ class Customize {
         return res.json({ Categories, Products, Orders, Users });
       }
     } catch (err) {
-      console.log(err);
+      logger.error({ err });
     }
   }
 
@@ -91,7 +92,7 @@ class Customize {
         payUEnabled: settings.payUEnabled !== false,
       });
     } catch (err) {
-      console.log(err);
+      logger.error({ err });
       return res.status(500).json({ error: "Failed to load payment settings" });
     }
   }
@@ -114,7 +115,7 @@ class Customize {
       }
       return res.json({ success: "Payment settings updated successfully" });
     } catch (err) {
-      console.log(err);
+      logger.error({ err });
       return res.status(500).json({ error: "Failed to update payment settings" });
     }
   }
@@ -139,7 +140,7 @@ class Customize {
       }
       return res.json({ settings });
     } catch (err) {
-      console.log(err);
+      logger.error({ err });
       return res.status(500).json({ error: "Failed to load customization settings" });
     }
   }
@@ -176,7 +177,7 @@ class Customize {
         if (settings.logoImage) {
           const oldFilePath = `./public/uploads/customize/${settings.logoImage}`;
           fs.unlink(oldFilePath, (err) => {
-            if (err) console.log("Failed to delete logo file:", err);
+            if (err) logger.error({ err }, "Failed to delete logo file");
           });
           settings.logoImage = null;
         }
@@ -185,7 +186,7 @@ class Customize {
         if (settings.logoImage) {
           const oldFilePath = `./public/uploads/customize/${settings.logoImage}`;
           fs.unlink(oldFilePath, (err) => {
-            if (err) console.log("Failed to delete old logo file:", err);
+            if (err) logger.error({ err }, "Failed to delete old logo file");
           });
         }
         settings.logoImage = req.file.filename;
@@ -194,7 +195,7 @@ class Customize {
       await settings.save();
       return res.json({ success: "Customization settings updated successfully", settings });
     } catch (err) {
-      console.log(err);
+      logger.error({ err });
       return res.status(500).json({ error: "Failed to update customization settings" });
     }
   }

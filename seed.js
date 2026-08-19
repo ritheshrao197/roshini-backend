@@ -34,9 +34,6 @@ if (plainPassword.length < 8) {
 
 mongoose
   .connect(DATABASE, {
-    useNewUrlParser: true,
-    useUnifiedTopology: true,
-    useCreateIndex: true,
   })
   .then(async () => {
     console.log("[seed.js] Connected to MongoDB.");

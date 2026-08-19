@@ -2,6 +2,7 @@ const userModel = require("../models/users");
 const bcrypt = require("bcryptjs");
 const { uploadImage, deleteImage, replaceImage } = require("../services/cloudinaryUpload");
 const fs = require("fs");
+const logger = require("../config/logger");
 
 const safeUnlink = (filePath) => {
   if (filePath && fs.existsSync(filePath)) {
@@ -23,7 +24,7 @@ class AccountController {
       if (!user) return res.status(404).json({ error: "User not found" });
       return res.json({ user });
     } catch (err) {
-      console.log(err);
+      logger.error({ err });
       return res.status(500).json({ error: "Internal server error" });
     }
   }
@@ -45,7 +46,7 @@ class AccountController {
 
       return res.json({ success: "Profile updated successfully", user });
     } catch (err) {
-      console.log(err);
+      logger.error({ err });
       return res.status(500).json({ error: "Internal server error" });
     }
   }
@@ -116,7 +117,7 @@ class AccountController {
       await user.save();
       return res.json({ success: "Address added", addresses: user.addresses });
     } catch (err) {
-      console.log(err);
+      logger.error({ err });
       return res.status(500).json({ error: "Internal server error" });
     }
   }

@@ -45,10 +45,6 @@ async function syncCloudinaryAssets() {
   try {
     // Connect to DB
     await mongoose.connect(process.env.DATABASE, {
-      useNewUrlParser: true,
-      useUnifiedTopology: true,
-      useCreateIndex: true,
-      useFindAndModify: false
     });
     console.log("[DB] Connected successfully to Database.");
 

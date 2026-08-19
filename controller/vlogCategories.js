@@ -1,4 +1,5 @@
 const vlogCategoryModel = require("../models/vlogCategories");
+const logger = require("../config/logger");
 
 class VlogCategory {
   async getAllCategory(req, res) {
@@ -8,7 +9,7 @@ class VlogCategory {
         return res.json({ Categories });
       }
     } catch (err) {
-      console.log(err);
+      logger.error({ err });
       return res.status(500).json({ error: "Internal server error" });
     }
   }
@@ -37,7 +38,7 @@ class VlogCategory {
           }
         }
       } catch (err) {
-        console.log(err);
+        logger.error({ err });
         return res.status(500).json({ error: "Internal server error" });
       }
     }
@@ -61,7 +62,7 @@ class VlogCategory {
         return res.json({ success: "Category edit successfully" });
       }
     } catch (err) {
-      console.log(err);
+      logger.error({ err });
       return res.status(500).json({ error: "Internal server error" });
     }
   }
@@ -77,7 +78,7 @@ class VlogCategory {
           return res.json({ success: "Category deleted successfully" });
         }
       } catch (err) {
-        console.log(err);
+        logger.error({ err });
         return res.status(500).json({ error: "Internal server error" });
       }
     }

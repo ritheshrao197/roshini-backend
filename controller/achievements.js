@@ -1,4 +1,5 @@
 const achievementModel = require("../models/achievements");
+const logger = require("../config/logger");
 
 class AchievementController {
   // --- Public Endpoints ---
@@ -12,7 +13,7 @@ class AchievementController {
         .exec();
       return res.json({ achievements });
     } catch (err) {
-      console.log(err);
+      logger.error({ err });
       return res.status(500).json({ error: "Internal server error" });
     }
   }
@@ -26,7 +27,7 @@ class AchievementController {
         .exec();
       return res.json({ achievements });
     } catch (err) {
-      console.log(err);
+      logger.error({ err });
       return res.status(500).json({ error: "Internal server error" });
     }
   }
@@ -55,7 +56,7 @@ class AchievementController {
         return res.json({ success: "Achievement created successfully", achievement: save });
       }
     } catch (err) {
-      console.log(err);
+      logger.error({ err });
       return res.status(500).json({ error: "Internal server error" });
     }
   }
@@ -86,7 +87,7 @@ class AchievementController {
       }
       return res.status(404).json({ error: "Achievement not found" });
     } catch (err) {
-      console.log(err);
+      logger.error({ err });
       return res.status(500).json({ error: "Internal server error" });
     }
   }
@@ -100,7 +101,7 @@ class AchievementController {
       }
       return res.status(404).json({ error: "Achievement not found" });
     } catch (err) {
-      console.log(err);
+      logger.error({ err });
       return res.status(500).json({ error: "Internal server error" });
     }
   }

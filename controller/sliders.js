@@ -5,6 +5,7 @@ const achievementModel = require("../models/achievements");
 const mongoose = require("mongoose");
 const { uploadImage, deleteImage, replaceImage } = require("../services/cloudinaryUpload");
 const fs = require("fs");
+const logger = require("../config/logger");
 
 const safeUnlink = (filePath) => {
   if (filePath && fs.existsSync(filePath)) {
@@ -129,7 +130,7 @@ class SliderController {
 
       return res.json({ sliders: activeSliders });
     } catch (err) {
-      console.log("getActiveSliders error:", err);
+      logger.error({ err }, "getActiveSliders error");
       return res.status(500).json({ error: "Internal server error" });
     }
   }
@@ -156,7 +157,7 @@ class SliderController {
 
       return res.json({ success: true });
     } catch (err) {
-      console.log("recordAnalytics error:", err);
+      logger.error({ err }, "recordAnalytics error");
       return res.status(500).json({ error: "Internal server error" });
     }
   }
@@ -201,7 +202,7 @@ class SliderController {
 
       return res.json({ sliders });
     } catch (err) {
-      console.log("getAllAdminSliders error:", err);
+      logger.error({ err }, "getAllAdminSliders error");
       return res.status(500).json({ error: "Internal server error" });
     }
   }
@@ -245,7 +246,7 @@ class SliderController {
       let save = await newSlider.save();
       return res.json({ success: "Slider created successfully", slider: save });
     } catch (err) {
-      console.log("postAddSlider error:", err);
+      logger.error({ err }, "postAddSlider error");
       // Clean up Cloudinary uploads on failure
       if (uploadedDesktop) {
         try { await deleteImage(uploadedDesktop.publicId); } catch(e) {}
@@ -311,7 +312,7 @@ class SliderController {
       }
       return res.status(404).json({ error: "Slider not found" });
     } catch (err) {
-      console.log("putUpdateSlider error:", err);
+      logger.error({ err }, "putUpdateSlider error");
       if (uploadedDesktop) {
         try { await deleteImage(uploadedDesktop.publicId); } catch(e) {}
       }
@@ -345,7 +346,7 @@ class SliderController {
       }
       return res.status(404).json({ error: "Slider not found" });
     } catch (err) {
-      console.log("deleteSlider error:", err);
+      logger.error({ err }, "deleteSlider error");
       return res.status(500).json({ error: "Internal server error" });
     }
   }
