@@ -129,6 +129,7 @@ const allowedOrigins = process.env.NODE_ENV === "production"
   ? [
       "https://roshinis.com",
       "https://admin.roshinis.com",
+      "https://shop.roshinis.com",
       clientUrl
     ].filter(Boolean)
   : [
