@@ -7,6 +7,10 @@ const heroSliderSchema = new mongoose.Schema(
     subtitle: { type: String },
     description: { type: String },
     
+    // Solid color background (replaces uploading a background photo) — a
+    // flat brand-color fill behind the slide content/product card.
+    backgroundColor: { type: String, default: "#4A2618" },
+
     desktopImage: {
       publicId: { type: String, default: null },
       secureUrl: { type: String, default: null },
@@ -17,7 +21,15 @@ const heroSliderSchema = new mongoose.Schema(
       secureUrl: { type: String, default: null },
       alt: { type: String, default: "" }
     },
-    
+    // Product photo for the on-slide product card — admin-uploaded and
+    // independent of `linkedProductId`'s own catalog photo, so the admin can
+    // show any image regardless of which product (if any) is linked.
+    productImage: {
+      publicId: { type: String, default: null },
+      secureUrl: { type: String, default: null },
+      alt: { type: String, default: "" }
+    },
+
     primaryButtonText: { type: String },
     primaryButtonLink: { type: String },
     
@@ -31,7 +43,11 @@ const heroSliderSchema = new mongoose.Schema(
     },
     
     referenceId: { type: ObjectId }, // Can point to a Product or Achievement depending on type
-    
+
+    // Optional product-card link, independent of `type`/`referenceId` — any
+    // slide (regardless of type) can carry a product card that links here.
+    linkedProductId: { type: ObjectId, default: null },
+
     videoUrl: { type: String },
     
     badgeText: { type: String },

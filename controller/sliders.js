@@ -87,10 +87,14 @@ class SliderController {
       // Sort final active sliders by display order
       activeSliders.sort((a, b) => a.displayOrder - b.displayOrder);
 
-      // Populate referenceId manually for products and achievements
-      const productIds = activeSliders
-        .filter((slide) => slide.type === "product" && slide.referenceId)
-        .map((slide) => slide.referenceId);
+      // Populate referenceId manually for products and achievements, plus
+      // the independent product-card `linkedProductId` (available on any
+      // slide regardless of `type`) — merged into one query/map since the
+      // two can (but don't have to) point at the same product.
+      const productIds = Array.from(new Set([
+        ...activeSliders.filter((slide) => slide.type === "product" && slide.referenceId).map((slide) => String(slide.referenceId)),
+        ...activeSliders.filter((slide) => slide.linkedProductId).map((slide) => String(slide.linkedProductId)),
+      ]));
       const achievementIds = activeSliders
         .filter((slide) => slide.type === "achievement" && slide.referenceId)
         .map((slide) => slide.referenceId);
@@ -121,6 +125,9 @@ class SliderController {
           slide.productData = productMap.get(String(slide.referenceId)) || null;
         } else if (slide.type === "achievement" && slide.referenceId) {
           slide.achievementData = achievementMap.get(String(slide.referenceId)) || null;
+        }
+        if (slide.linkedProductId) {
+          slide.linkedProduct = productMap.get(String(slide.linkedProductId)) || null;
         }
       }
 
@@ -209,9 +216,10 @@ class SliderController {
 
   async postAddSlider(req, res) {
     let data = { ...req.body };
-    
+
     let uploadedDesktop = null;
     let uploadedMobile = null;
+    let uploadedProduct = null;
 
     if (data.showOverlayStats === "true") data.showOverlayStats = true;
     if (data.showOverlayStats === "false") data.showOverlayStats = false;
@@ -236,10 +244,19 @@ class SliderController {
           };
           safeUnlink(req.files.mobileImage[0].path);
         }
+        if (req.files.productImage && req.files.productImage[0]) {
+          uploadedProduct = await uploadImage(req.files.productImage[0], "banners");
+          data.productImage = {
+            publicId: uploadedProduct.publicId,
+            secureUrl: uploadedProduct.secureUrl,
+            alt: data.title || "Product Card Image"
+          };
+          safeUnlink(req.files.productImage[0].path);
+        }
       }
 
-      if (!data.title && !data.desktopImage && data.type !== 'product' && data.type !== 'achievement') {
-        return res.status(400).json({ error: "Title or Image is required for image slides" });
+      if (!data.title && !data.desktopImage && !data.backgroundColor && data.type !== 'product' && data.type !== 'achievement') {
+        return res.status(400).json({ error: "Title is required for image slides" });
       }
 
       let newSlider = new heroSliderModel(data);
@@ -254,10 +271,14 @@ class SliderController {
       if (uploadedMobile) {
         try { await deleteImage(uploadedMobile.publicId); } catch(e) {}
       }
+      if (uploadedProduct) {
+        try { await deleteImage(uploadedProduct.publicId); } catch(e) {}
+      }
       // Clean up local temp files
       if (req.files) {
         if (req.files.desktopImage && req.files.desktopImage[0]) safeUnlink(req.files.desktopImage[0].path);
         if (req.files.mobileImage && req.files.mobileImage[0]) safeUnlink(req.files.mobileImage[0].path);
+        if (req.files.productImage && req.files.productImage[0]) safeUnlink(req.files.productImage[0].path);
       }
       return res.status(500).json({ error: "Internal server error: " + err.message });
     }
@@ -272,6 +293,7 @@ class SliderController {
 
     let uploadedDesktop = null;
     let uploadedMobile = null;
+    let uploadedProduct = null;
 
     try {
       const existingSlider = await heroSliderModel.findById(id);
@@ -279,6 +301,7 @@ class SliderController {
         if (req.files) {
           if (req.files.desktopImage && req.files.desktopImage[0]) safeUnlink(req.files.desktopImage[0].path);
           if (req.files.mobileImage && req.files.mobileImage[0]) safeUnlink(req.files.mobileImage[0].path);
+          if (req.files.productImage && req.files.productImage[0]) safeUnlink(req.files.productImage[0].path);
         }
         return res.status(404).json({ error: "Slider not found" });
       }
@@ -304,6 +327,16 @@ class SliderController {
           };
           safeUnlink(req.files.mobileImage[0].path);
         }
+        if (req.files.productImage && req.files.productImage[0]) {
+          const oldPublicId = existingSlider.productImage ? existingSlider.productImage.publicId : null;
+          uploadedProduct = await replaceImage(oldPublicId, req.files.productImage[0], "banners");
+          data.productImage = {
+            publicId: uploadedProduct.publicId,
+            secureUrl: uploadedProduct.secureUrl,
+            alt: data.title || existingSlider.title || "Product Card Image"
+          };
+          safeUnlink(req.files.productImage[0].path);
+        }
       }
 
       let updated = await heroSliderModel.findByIdAndUpdate(id, data, { new: true });
@@ -319,9 +352,13 @@ class SliderController {
       if (uploadedMobile) {
         try { await deleteImage(uploadedMobile.publicId); } catch(e) {}
       }
+      if (uploadedProduct) {
+        try { await deleteImage(uploadedProduct.publicId); } catch(e) {}
+      }
       if (req.files) {
         if (req.files.desktopImage && req.files.desktopImage[0]) safeUnlink(req.files.desktopImage[0].path);
         if (req.files.mobileImage && req.files.mobileImage[0]) safeUnlink(req.files.mobileImage[0].path);
+        if (req.files.productImage && req.files.productImage[0]) safeUnlink(req.files.productImage[0].path);
       }
       return res.status(500).json({ error: "Internal server error: " + err.message });
     }

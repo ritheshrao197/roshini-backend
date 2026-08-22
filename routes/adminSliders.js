@@ -17,7 +17,8 @@ const storage = multer.diskStorage({
 const upload = multer({ storage: storage });
 const cpUpload = upload.fields([
   { name: 'desktopImage', maxCount: 1 },
-  { name: 'mobileImage', maxCount: 1 }
+  { name: 'mobileImage', maxCount: 1 },
+  { name: 'productImage', maxCount: 1 }
 ]);
 
 const imageValidator = require("../middleware/imageValidator");
