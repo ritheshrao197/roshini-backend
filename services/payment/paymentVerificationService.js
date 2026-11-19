@@ -31,7 +31,18 @@ class PaymentVerificationService {
     const provider = paymentService.getProvider(gateway);
     try {
       const statusData = await provider.getPaymentStatus(transactionId);
-      
+
+      // Gateway says the payment is still in progress: keep the order open
+      if (statusData.status === "PENDING") {
+        return {
+          success: false,
+          status: "PENDING",
+          orderId: order._id,
+          amount: order.amount,
+          message: "Payment is still being processed by the gateway"
+        };
+      }
+
       if (statusData.success) {
         await paymentProcessor.processSuccess(statusData);
         return { 

@@ -123,7 +123,9 @@ class PaymentController {
         console.warn(`Amount mismatch. Frontend: ${req.body.amount}, Backend: ${total}`);
       }
 
-      const txnid = `RHP-${ulid()}`; // Using ULID
+      // PayU allows at most 25 characters: "RHP" + ULID time (10) + 11 random chars = 24
+      const id = ulid();
+      const txnid = `RHP${id.slice(0, 10)}${id.slice(-11)}`;
       const orderNumber = `RHP-${ulid()}`;
 
       // Create Pending Order
@@ -166,8 +168,6 @@ class PaymentController {
       });
       await newOrder.save();
 
-      // Post the order's Telegram message now ("awaiting payment"); it is edited when payment completes
-      require("../services/telegram/notifier").notifyNewOrder(newOrder._id);
 
       const provider = paymentService.getProvider(gateway);
       const orderForPayment = {
@@ -193,25 +193,29 @@ class PaymentController {
    * Generic webhook for PayU
    */
   async payuWebhook(req, res) {
+    // PayU posts the customer's browser here (surl/furl). Always send them back to the store:
+    // the status page re-checks the payment with PayU server-to-server, so a problem here
+    // never leaves the customer on an error page.
+    const txnid = req.body && req.body.txnid ? String(req.body.txnid) : "";
+    const statusPage = `${process.env.CLIENT_URL}/payment-status?gateway=payu&txnId=${encodeURIComponent(txnid)}`;
+
     try {
       const provider = paymentService.getProvider("PAYU");
       const result = await provider.verifyCallback(req.body);
 
-      if (result.success) {
+      if (result.status === "SUCCESS") {
         await paymentProcessor.processSuccess(result);
-      } else {
+      } else if (result.status === "FAILED") {
         await paymentProcessor.processFailure({
           ...result,
-          errorReason: "PayU returned failed status"
+          errorReason: `PayU status: ${req.body.status}${req.body.error_Message ? ` (${req.body.error_Message})` : ""}`
         });
       }
-
-      // Redirect to frontend status page
-      return res.redirect(`${process.env.CLIENT_URL}/payment-status?txnId=${result.transactionId}`);
+      // PENDING: leave the order open; reconciliation / the status page will settle it later.
     } catch (err) {
-      console.error("PayU Webhook Error:", err);
-      return res.status(500).send("Webhook Error");
+      console.error("PayU Webhook Error:", err.message);
     }
+    return res.redirect(statusPage);
   }
 
   /**

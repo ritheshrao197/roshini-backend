@@ -3,6 +3,31 @@ const crypto = require("crypto");
 const axios = require("axios");
 const userModel = require("../../../models/users");
 
+// PayU status → our outcome. Anything not listed is treated as still pending.
+const PAYU_FAILED_STATUSES = ["failure", "failed", "usercancelled", "dropped", "bounced", "cancelled"];
+function mapPayUStatus(status) {
+  const s = String(status || "").trim().toLowerCase();
+  if (s === "success") return "SUCCESS";
+  if (PAYU_FAILED_STATUSES.includes(s)) return "FAILED";
+  return "PENDING";
+}
+
+function sha512(text) {
+  return crypto.createHash("sha512").update(text).digest("hex");
+}
+
+function safeEqualHex(a, b) {
+  const x = Buffer.from(String(a || "").toLowerCase());
+  const y = Buffer.from(String(b || "").toLowerCase());
+  return x.length === y.length && crypto.timingSafeEqual(x, y);
+}
+
+// PayU hashes these fields as-is, so keep them free of the "|" separator and odd characters.
+function cleanField(value, fallback, max = 60) {
+  const cleaned = String(value || "").replace(/[|]/g, " ").replace(/[^\p{L}\p{N} .@_+-]/gu, "").trim().slice(0, max);
+  return cleaned || fallback;
+}
+
 class PayUProvider extends PaymentProvider {
   constructor() {
     super();
@@ -50,10 +75,14 @@ class PayUProvider extends PaymentProvider {
     }
 
     const txnid = order.payment.transactionId;
-    const amount = order.amount;
+    if (String(txnid).length > 25) {
+      throw new Error(`PayU transaction ID must be at most 25 characters (got ${String(txnid).length}).`);
+    }
+    // Send the amount with two decimals; the same string goes into the hash and the form.
+    const amount = Number(order.amount).toFixed(2);
     const productinfo = "Roshinis Home Products Purchase";
-    const firstname = userObj && userObj.name ? userObj.name : "Customer";
-    const email = userObj && userObj.email ? userObj.email : "customer@example.com";
+    const firstname = cleanField(userObj && userObj.name, "Customer");
+    const email = cleanField(userObj && userObj.email, "customer@example.com", 100);
     const phone = order.phone ? String(order.phone).replace(/\D/g, "").slice(-10) : (userObj && userObj.phone ? String(userObj.phone).replace(/\D/g, "").slice(-10) : "0000000000");
 
     const surl = `${process.env.BACKEND_URL}/api/payment/payu-webhook`;
@@ -61,7 +90,7 @@ class PayUProvider extends PaymentProvider {
 
     // SHA512: key|txnid|amount|productinfo|firstname|email|udf1-5||||||salt
     const hashString = `${this.key}|${txnid}|${amount}|${productinfo}|${firstname}|${email}|||||||||||${this.salt}`;
-    const hash = crypto.createHash("sha512").update(hashString).digest("hex");
+    const hash = sha512(hashString);
 
     return {
       gateway: "PAYU",
@@ -93,28 +122,31 @@ class PayUProvider extends PaymentProvider {
   }
 
   async verifyCallback(payload) {
-    const { txnid, mihpayid, amount, status, hash } = payload;
-    
-    // Verify hash
-    // Reverse Hash formula: salt|status||||||udf5|udf4|udf3|udf2|udf1|email|firstname|productinfo|amount|txnid|key
-    const email = payload.email || "";
-    const firstname = payload.firstname || "";
-    const productinfo = payload.productinfo || "";
-    
-    const reverseHashString = `${this.salt}|${status}|||||||||||${email}|${firstname}|${productinfo}|${amount}|${txnid}|${this.key}`;
-    const generatedHash = crypto.createHash("sha512").update(reverseHashString).digest("hex");
+    const p = payload || {};
+    const { txnid, mihpayid, amount, status, hash } = p;
+    if (!txnid || !hash) {
+      throw new Error("PayU callback is missing txnid or hash.");
+    }
 
-    if (hash !== generatedHash) {
+    // Reverse hash: [additional_charges|]salt|status||||||udf5|udf4|udf3|udf2|udf1|email|firstname|productinfo|amount|txnid|key
+    const udf = [5, 4, 3, 2, 1].map(n => p[`udf${n}`] || "").join("|");
+    let reverseHashString = `${this.salt}|${status}||||||${udf}|${p.email || ""}|${p.firstname || ""}|${p.productinfo || ""}|${amount}|${txnid}|${this.key}`;
+    if (p.additional_charges) {
+      reverseHashString = `${p.additional_charges}|${reverseHashString}`;
+    }
+
+    if (!safeEqualHex(hash, sha512(reverseHashString))) {
       throw new Error("PayU Hash verification failed.");
     }
 
-    const isSuccess = status === "success";
-
+    const outcome = mapPayUStatus(status);
     return {
-      success: isSuccess,
+      success: outcome === "SUCCESS",
+      status: outcome, // SUCCESS | FAILED | PENDING
       gateway: "PAYU",
       transactionId: txnid,
       gatewayTransactionId: mihpayid,
+      // The order amount, excluding any PayU convenience fee added on top
       amount: Number(amount),
       rawResponse: payload
     };
@@ -125,7 +157,7 @@ class PayUProvider extends PaymentProvider {
     // Formula: key|command|var1|salt
     const command = "verify_payment";
     const hashString = `${this.key}|${command}|${transactionId}|${this.salt}`;
-    const hash = crypto.createHash("sha512").update(hashString).digest("hex");
+    const hash = sha512(hashString);
 
     const params = new URLSearchParams();
     params.append('key', this.key);
@@ -141,9 +173,10 @@ class PayUProvider extends PaymentProvider {
       const data = response.data;
       if (data.status === 1 && data.transaction_details && data.transaction_details[transactionId]) {
         const details = data.transaction_details[transactionId];
-        const isSuccess = details.status === "success";
+        const outcome = mapPayUStatus(details.status);
         return {
-          success: isSuccess,
+          success: outcome === "SUCCESS",
+          status: outcome,
           gateway: "PAYU",
           transactionId,
           gatewayTransactionId: details.mihpayid,
@@ -167,3 +200,4 @@ class PayUProvider extends PaymentProvider {
 }
 
 module.exports = PayUProvider;
+module.exports.mapPayUStatus = mapPayUStatus;
