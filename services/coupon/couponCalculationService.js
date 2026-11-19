@@ -65,10 +65,10 @@ class CouponCalculationService {
         break;
 
       case "shipping":
-        // Override shipping charge to 0
+        // Waive the shipping charge. The waiver is reflected in finalShippingCharge only;
+        // discountAmount stays 0 so the product subtotal is not reduced a second time.
         finalShippingCharge = 0;
-        // The discount amount is technically the shipping charge we waived
-        discountAmount = shippingCharge;
+        discountAmount = 0;
         break;
       case "combination":
         // Waive shipping charge (Free shipping)

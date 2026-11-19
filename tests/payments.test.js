@@ -213,7 +213,10 @@ describe("Checkout & Payment API Suite", () => {
         expect(order).not.toBeNull();
         expect(order.status).toBe("PENDING");
         expect(order.paymentStatus).toBe("PENDING");
-        expect(order.amount).toBe(500); // 250 * 2, no shipping (>= 499 threshold)
+        // 250 * 2 = 500 (not > 500, so no ₹50 delivery discount) + India Post parcel charge
+        // (no pincode in address → Other States zone, default 500g per item → 1kg slab = ₹67)
+        expect(order.pricing.shippingCharge).toBe(67);
+        expect(order.amount).toBe(567);
       } finally {
         spy.mockRestore();
       }

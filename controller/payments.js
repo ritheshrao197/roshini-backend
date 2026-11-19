@@ -1,6 +1,7 @@
 const orderModel = require("../models/orders");
 const productModel = require("../models/products");
 const userModel = require("../models/users");
+const shippingService = require("../services/shipping/shippingService");
 const paymentService = require("../services/payment/paymentService");
 const paymentProcessor = require("../services/payment/paymentProcessor");
 const paymentVerificationService = require("../services/payment/paymentVerificationService");
@@ -35,6 +36,7 @@ class PaymentController {
       }
 
       let subtotal = 0;
+      let totalWeightGrams = 0;
       const cartItems = [];
       const cartSnapshotProducts = [];
       for (const item of allProduct) {
@@ -63,6 +65,7 @@ class PaymentController {
         }
 
         subtotal += price * item.quantitiy;
+        totalWeightGrams += shippingService.itemWeightGrams(product, variantObj) * item.quantitiy;
         cartItems.push({ product: { ...product.toObject(), pPrice: price }, quantity: item.quantitiy });
         cartSnapshotProducts.push({
           id: product._id,
@@ -74,7 +77,13 @@ class PaymentController {
         });
       }
 
-      let baseShippingCharge = subtotal >= 499 ? 0 : 99; // Updated logic to 499
+      const shippingQuote = shippingService.quote({
+        subtotal,
+        weightGrams: totalWeightGrams,
+        pincode: shippingService.extractPincode(address),
+      });
+      // Tariff after the store's "₹50 off above ₹500" delivery discount; coupons apply on top.
+      let baseShippingCharge = shippingQuote.shippingCharge;
       let finalShippingCharge = baseShippingCharge;
       let couponDiscount = 0;
       let couponSnapshot = null;
@@ -96,7 +105,8 @@ class PaymentController {
           code: validation.coupon.code,
           type: validation.coupon.type,
           value: validation.coupon.value,
-          discountAmount: couponDiscount
+          // Total saved by the coupon, including any delivery charge it waived
+          discountAmount: couponDiscount + (baseShippingCharge - finalShippingCharge)
         };
       }
 
@@ -135,7 +145,7 @@ class PaymentController {
         pricing: {
           subtotal,
           couponDiscount,
-          shippingDiscount: baseShippingCharge - finalShippingCharge,
+          shippingDiscount: shippingQuote.grossCharge - finalShippingCharge,
           shippingCharge: finalShippingCharge,
           tax: 0,
           total

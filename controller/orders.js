@@ -1,6 +1,7 @@
 const orderModel = require("../models/orders");
 const productModel = require("../models/products");
 const userModel = require("../models/users");
+const shippingService = require("../services/shipping/shippingService");
 const EmailService = require("../services/emailService");
 const couponValidationService = require("../services/coupon/couponValidationService");
 const couponCalculationService = require("../services/coupon/couponCalculationService");
@@ -100,6 +101,7 @@ class Order {
 
       // 3. Lock & Validate inventory stock, calculate subtotal securely
       let subtotal = 0;
+      let totalWeightGrams = 0;
       const cartItems = [];
       const productMap = new Map(); // Cache products to avoid redundant DB lookups
       for (const item of allProduct) {
@@ -131,11 +133,18 @@ class Order {
         }
         
         subtotal += price * item.quantitiy;
+        totalWeightGrams += shippingService.itemWeightGrams(product, variantObj) * item.quantitiy;
         cartItems.push({ product: { ...product.toObject(), pPrice: price }, quantity: item.quantitiy });
       }
 
       // 4. Calculate Shipping and Coupon Discounts
-      let baseShippingCharge = subtotal >= 1000 ? 0 : 99;
+      const shippingQuote = shippingService.quote({
+        subtotal,
+        weightGrams: totalWeightGrams,
+        pincode: shippingService.extractPincode(address),
+      });
+      // Tariff after the store's "₹50 off above ₹500" delivery discount; coupons apply on top.
+      let baseShippingCharge = shippingQuote.shippingCharge;
       let finalShippingCharge = baseShippingCharge;
       let couponDiscount = 0;
       let couponSnapshot = null;
@@ -158,7 +167,8 @@ class Order {
           code: validation.coupon.code,
           type: validation.coupon.type,
           value: validation.coupon.value,
-          discountAmount: couponDiscount
+          // Total saved by the coupon, including any delivery charge it waived
+          discountAmount: couponDiscount + (baseShippingCharge - finalShippingCharge)
         };
       }
 
@@ -203,7 +213,7 @@ class Order {
         pricing: {
           subtotal,
           couponDiscount,
-          shippingDiscount: baseShippingCharge - finalShippingCharge,
+          shippingDiscount: shippingQuote.grossCharge - finalShippingCharge,
           shippingCharge: finalShippingCharge,
           tax: 0,
           total
@@ -354,8 +364,8 @@ class Order {
           unitPrice: item.id ? item.id.pPrice : 0,
           total: item.id ? item.id.pPrice * item.quantitiy : 0,
         })),
-        subtotal: order.amount,
-        shipping: order.amount >= 1000 ? 0 : 99,
+        subtotal: order.pricing?.subtotal ?? order.amount,
+        shipping: order.pricing?.shippingCharge ?? 0,
         total: order.amount,
         paymentStatus: order.paymentStatus,
         paymentGateway: order.paymentGateway,

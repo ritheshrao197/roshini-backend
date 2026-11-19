@@ -135,7 +135,10 @@ class AdminController {
          }
       }
 
-      const baseShippingCharge = subtotal >= 1000 ? 0 : 99;
+      // Preview only: the cart sends the charge from /shipping/quote; order creation recomputes it server-side.
+      const baseShippingCharge = Number.isFinite(Number(req.body.shippingCharge)) && Number(req.body.shippingCharge) >= 0
+        ? Number(req.body.shippingCharge)
+        : 0;
       
       const calc = couponCalculationService.calculate(validation.coupon, cartItems, baseShippingCharge);
       if (calc.error) {

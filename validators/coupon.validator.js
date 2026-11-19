@@ -64,6 +64,7 @@ const applyCouponSchema = z.object({
     .toUpperCase()
     .trim(),
   cartItems: z.array(z.any()).nonempty({ message: "Cart items are required" }),
+  shippingCharge: z.number().min(0).optional(),
 });
 
 module.exports = {
