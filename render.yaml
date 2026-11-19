@@ -18,6 +18,15 @@ services:
         sync: false
       - key: CLIENT_URL
         value: https://roshinis-frontend-staging.onrender.com
+      # Telegram order bot — use a separate bot per environment (set values in the Render dashboard)
+      - key: TELEGRAM_BOT_TOKEN
+        sync: false
+      - key: TELEGRAM_CHAT_ID
+        sync: false
+      - key: TELEGRAM_ADMIN_IDS
+        sync: false
+      - key: TELEGRAM_WEBHOOK_SECRET
+        sync: false
 
   # ── PRODUCTION BACKEND ──
   - type: web
@@ -38,3 +47,12 @@ services:
         sync: false
       - key: CLIENT_URL
         value: https://roshinis-frontend-production.onrender.com
+      # Telegram order bot — use a separate bot per environment (set values in the Render dashboard)
+      - key: TELEGRAM_BOT_TOKEN
+        sync: false
+      - key: TELEGRAM_CHAT_ID
+        sync: false
+      - key: TELEGRAM_ADMIN_IDS
+        sync: false
+      - key: TELEGRAM_WEBHOOK_SECRET
+        sync: false

@@ -41,6 +41,36 @@ class InventoryService {
     }
   }
 
+  /**
+   * Returns an order's items to stock (used when a paid/confirmed order is cancelled).
+   * Missing products or variants are skipped rather than failing the whole cancellation.
+   * @param {Object} order The order document containing allProduct array
+   */
+  async restoreStock(order) {
+    if (!order || !order.allProduct) return;
+
+    for (const item of order.allProduct) {
+      const qty = Number(item.quantitiy) || 0;
+      if (!item.id || qty <= 0) continue;
+      const productId = item.id._id || item.id;
+
+      if (item.variantId) {
+        const product = await productModel.findById(productId).select("pVariants");
+        const variant = product && product.pVariants
+          ? product.pVariants.find(v => v._id.toString() === String(item.variantId) || v.weight === item.variantId)
+          : null;
+        if (variant) {
+          await productModel.updateOne(
+            { _id: productId, "pVariants._id": variant._id },
+            { $inc: { "pVariants.$.quantity": qty, pSold: -qty } }
+          );
+          continue;
+        }
+      }
+      await productModel.updateOne({ _id: productId }, { $inc: { pQuantity: qty, pSold: -qty } });
+    }
+  }
+
   // Future feature: async reserveStock()
   // Future feature: async releaseStockReservation()
 }

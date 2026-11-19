@@ -202,11 +202,17 @@ class EmailService {
   }
 
   // ── Order Shipped ──
-  static async sendOrderShippedDirect(toEmail, orderId) {
+  static async sendOrderShippedDirect(toEmail, orderId, trackingId = null) {
+    const safeTracking = trackingId ? String(trackingId).replace(/[^A-Za-z0-9-]/g, "") : "";
+    const trackingHtml = safeTracking
+      ? `<p>India Post tracking number: <strong>${safeTracking}</strong><br/>
+         Track it at <a href="https://www.indiapost.gov.in/">indiapost.gov.in</a> (Track Consignment).</p>`
+      : "";
     const html = `
       <div style="font-family: sans-serif; max-width: 600px; margin: auto;">
         <h2>Your Order Has Shipped!</h2>
         <p>Great news! Your order <strong>${orderId}</strong> has been shipped and is on its way to you.</p>
+        ${trackingHtml}
         <p>Thanks,</p>
         <p><strong>The Roshini's Team</strong></p>
       </div>
@@ -218,20 +224,20 @@ class EmailService {
     });
   }
 
-  static async sendOrderShipped(toEmail, orderId) {
+  static async sendOrderShipped(toEmail, orderId, trackingId = null) {
     const { emailQueue, queueAvailable } = require("../config/queue");
     if (queueAvailable && emailQueue) {
       try {
         await emailQueue.add("sendEmail", {
           type: "orderShipped",
-          data: { toEmail, orderId }
+          data: { toEmail, orderId, trackingId }
         });
         return;
       } catch (err) {
         console.error("[EmailService] Queue error. Falling back to direct email:", err.message);
       }
     }
-    this.sendOrderShippedDirect(toEmail, orderId).catch(err => console.error("[EmailService] Direct order shipped error:", err.message));
+    this.sendOrderShippedDirect(toEmail, orderId, trackingId).catch(err => console.error("[EmailService] Direct order shipped error:", err.message));
   }
 
   // ── Password Reset ──

@@ -27,7 +27,7 @@ if (queueAvailable && connection) {
           await EmailService.sendPaymentFailedDirect(data.toEmail, data.transactionId);
           break;
         case "orderShipped":
-          await EmailService.sendOrderShippedDirect(data.toEmail, data.orderId);
+          await EmailService.sendOrderShippedDirect(data.toEmail, data.orderId, data.trackingId);
           break;
         case "passwordReset":
           await EmailService.sendPasswordResetDirect(data.toEmail, data.resetLink);

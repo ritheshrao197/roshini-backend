@@ -76,14 +76,17 @@ mongoose
     console.log(
       "==============Mongodb Database Connected Successfully=============="
     );
-    try {
-      const pkg = require("./package.json");
-      const telegramService = require("./services/telegramService");
-      telegramService.sendDeploymentNotification(pkg.version).catch((err) => {
-        console.error("[App] Telegram deployment alert failed:", err.message);
-      });
-    } catch (e) {
-      console.error("[App] Failed to send deployment alert:", e.message);
+    if (process.env.NODE_ENV !== "test") {
+      try {
+        const pkg = require("./package.json");
+        const telegram = require("./services/telegram");
+        telegram
+          .initTelegram()
+          .then(() => telegram.notifier.sendDeploymentNotification(pkg.version))
+          .catch((err) => console.error("[App] Telegram startup failed:", err.message));
+      } catch (e) {
+        console.error("[App] Failed to start Telegram bot:", e.message);
+      }
     }
   })
   .catch((err) => console.log("Database Not Connected !!! Error:", err));
@@ -257,6 +260,11 @@ if (process.env.NODE_ENV !== "test") {
 // Graceful Shutdown
 const gracefulShutdown = async (signal) => {
   logger.info(`[Shutdown] Received ${signal}. Starting graceful shutdown...`);
+  try {
+    await require("./services/telegram").stopTelegram();
+  } catch (e) {
+    logger.error({ err: e }, "[Shutdown] Error stopping Telegram bot.");
+  }
   if (server) {
     server.close(async () => {
       logger.info("[Shutdown] HTTP server closed.");

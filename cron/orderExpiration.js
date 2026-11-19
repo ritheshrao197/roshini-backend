@@ -14,6 +14,7 @@ cron.schedule("*/15 * * * *", async () => {
     });
 
     for (const order of expiredOrders) {
+      order.statusHistory.push({ from: order.status, to: "CANCELLED", source: "system", note: "payment not completed in time" });
       order.status = "CANCELLED";
       order.paymentStatus = "FAILED";
       
@@ -25,6 +26,7 @@ cron.schedule("*/15 * * * *", async () => {
       });
 
       await order.save();
+      require("../services/telegram/notifier").refreshOrderMessage(order._id);
       console.log(`[OrderExpirationCron] Cancelled expired order ${order.orderNumber}`);
     }
   } catch (err) {

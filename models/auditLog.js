@@ -22,6 +22,7 @@ const auditLogSchema = new mongoose.Schema(
         "LOGIN",
         "LOGIN_FAILED",
         "BULK_ACTION",
+        "ORDER_STATUS_CHANGED",
       ],
     },
     entityType: {

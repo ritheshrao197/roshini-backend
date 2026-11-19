@@ -85,6 +85,9 @@ class PaymentProcessor {
 
         // 4. Update Order Status
         order.paymentStatus = "SUCCESS";
+        if (order.status !== "CONFIRMED") {
+          order.statusHistory.push({ from: order.status, to: "CONFIRMED", source: "system", note: `paid via ${gateway}` });
+        }
         order.status = "CONFIRMED";
         order.payment.gatewayTransactionId = gatewayTransactionId;
         order.payment.paidAt = new Date();
@@ -116,16 +119,9 @@ class PaymentProcessor {
 
       });
 
-      // Send Telegram notification (after successful database transaction commit)
+      // Update (or post) the order's Telegram message after the transaction commits
       if (savedOrderId) {
-        try {
-          const telegramService = require("../telegramService");
-          telegramService.sendOrderNotification(savedOrderId).catch(err => {
-            console.error("[PaymentProcessor] Telegram notification failed:", err);
-          });
-        } catch (telErr) {
-          console.error("[PaymentProcessor] Telegram notification require failed:", telErr);
-        }
+        require("../telegram/notifier").notifyNewOrder(savedOrderId);
       }
     } catch (err) {
       console.error("[PaymentProcessor] processSuccess error:", err);
@@ -146,6 +142,7 @@ class PaymentProcessor {
     const lockAcquired = await this._acquireLock(gateway, transactionId);
     if (!lockAcquired) return;
 
+    let failedOrderId = null;
     const session = await mongoose.startSession();
     try {
       await session.withTransaction(async () => {
@@ -155,10 +152,14 @@ class PaymentProcessor {
         }
 
         if (order.paymentStatus === "SUCCESS") return; // Cannot fail if already success
+        failedOrderId = order._id;
 
         paymentStateMachine.validateTransition(order.paymentStatus, "FAILED");
 
         order.paymentStatus = "FAILED";
+        if (order.status !== "CANCELLED") {
+          order.statusHistory.push({ from: order.status, to: "CANCELLED", source: "system", note: "payment failed" });
+        }
         order.status = "CANCELLED";
         order.payment.response = rawResponse;
         
@@ -179,6 +180,10 @@ class PaymentProcessor {
           response: rawResponse,
         }], { session });
       });
+
+      if (failedOrderId) {
+        require("../telegram/notifier").refreshOrderMessage(failedOrderId);
+      }
     } catch (err) {
       console.error("[PaymentProcessor] processFailure error:", err);
       await this._logDeadLetter(transactionId, gateway, data, err);

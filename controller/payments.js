@@ -29,8 +29,14 @@ class PaymentController {
       return res.status(400).json({ error: "Contact number must be between 10 and 15 digits" });
     }
 
+    // Orders can only be placed for the logged-in account
+    const bodyUserId = String((user && user._id) || user);
+    if (req.userDetails && bodyUserId !== String(req.userDetails._id)) {
+      return res.status(403).json({ error: "You can only place orders for your own account" });
+    }
+
     try {
-      const userObj = await userModel.findById(user);
+      const userObj = await userModel.findById(bodyUserId);
       if (!userObj) {
         return res.status(404).json({ error: "User not found" });
       }
@@ -160,15 +166,8 @@ class PaymentController {
       });
       await newOrder.save();
 
-      // Notify Telegram on new order initiation
-      try {
-        const telegramService = require("../services/telegramService");
-        telegramService.sendOrderNotification(newOrder._id).catch(err => {
-          console.error("[PaymentsController] Telegram notification failed:", err.message);
-        });
-      } catch (telErr) {
-        console.error("[PaymentsController] Telegram notification require failed:", telErr.message);
-      }
+      // Post the order's Telegram message now ("awaiting payment"); it is edited when payment completes
+      require("../services/telegram/notifier").notifyNewOrder(newOrder._id);
 
       const provider = paymentService.getProvider(gateway);
       const orderForPayment = {

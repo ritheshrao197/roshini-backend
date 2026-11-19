@@ -7,6 +7,43 @@ const couponValidationService = require("../services/coupon/couponValidationServ
 const couponCalculationService = require("../services/coupon/couponCalculationService");
 const couponUsageService = require("../services/coupon/couponUsageService");
 const { ulid } = require("ulid");
+const orderStatusService = require("../services/order/orderStatusService");
+
+const ORDER_STAFF_ROLES = ["super_admin", "order_manager"];
+
+/** True when the logged-in user may see/manage any order (not just their own). */
+async function isOrderStaff(req) {
+  if (req.user && ORDER_STAFF_ROLES.includes(req.user.effectiveRole)) return true;
+  const id = req.userDetails && req.userDetails._id;
+  if (!id) return false;
+  const u = await userModel.findById(id).select("role userRole");
+  return !!u && (ORDER_STAFF_ROLES.includes(u.role) || u.userRole === 1);
+}
+
+function refId(value) {
+  if (!value) return "";
+  return String(value._id || value);
+}
+
+/** Owner of the order, or order staff. */
+async function canAccessOrder(req, order) {
+  if (refId(order.user) === String(req.userDetails && req.userDetails._id)) return true;
+  return isOrderStaff(req);
+}
+
+function adminActor(req) {
+  return {
+    source: "admin",
+    userId: (req.user && req.user._id) || (req.userDetails && req.userDetails._id),
+    name: req.user && req.user.name,
+    ipAddress: req.ip,
+  };
+}
+
+function statusErrorResponse(res, err) {
+  const code = err.code === "NOT_FOUND" ? 404 : err.code === "CONFLICT" ? 409 : 400;
+  return res.status(code).json({ error: err.message });
+}
 
 class Order {
   async getAllOrders(req, res) {
@@ -30,6 +67,9 @@ class Order {
       return res.json({ message: "All filled must be required" });
     } else {
       try {
+        if (String(uId) !== String(req.userDetails._id) && !(await isOrderStaff(req))) {
+          return res.status(403).json({ error: "You can only view your own orders" });
+        }
         let Order = await orderModel
           .find({ user: uId })
           .populate("allProduct.id", "pName pImages pPrice")
@@ -67,6 +107,8 @@ class Order {
 
   async postCreateOrder(req, res) {
     let { allProduct, user, transactionId, address, phone, couponCode } = req.body;
+    // The request validator converts phone to a number; the checks below work on text
+    phone = phone === undefined || phone === null ? "" : String(phone);
     if (
       !allProduct ||
       !user ||
@@ -93,8 +135,11 @@ class Order {
         return res.status(409).json({ error: "Order with this transaction ID already processed" });
       }
 
-      // 2. Fetch User
-      const userObj = await userModel.findById(user);
+      // 2. Fetch User (must be the logged-in user)
+      if (refId(user) !== String(req.userDetails._id)) {
+        return res.status(403).json({ error: "You can only place orders for your own account" });
+      }
+      const userObj = await userModel.findById(refId(user));
       if (!userObj) {
         return res.status(404).json({ error: "User not found" });
       }
@@ -236,15 +281,8 @@ class Order {
           console.error("[OrderController] sendAdminNewOrderAlert failed:", err.message);
         });
 
-        // Send Telegram notification (async, non-blocking)
-        try {
-          const telegramService = require("../services/telegramService");
-          telegramService.sendOrderNotification(save._id).catch(err => {
-            console.error("[OrderController] Telegram notification failed:", err);
-          });
-        } catch (telErr) {
-          console.error("[OrderController] Telegram notification require failed:", telErr);
-        }
+        // Telegram admin notification (async, never throws)
+        require("../services/telegram/notifier").notifyNewOrder(save._id);
         
         return res.json({ success: "Order created successfully", orderId: save._id });
       }
@@ -254,27 +292,19 @@ class Order {
     }
   }
 
+  // Legacy simple status update (admin). Goes through the shared status service.
   async postUpdateOrder(req, res) {
-    let { oId, status } = req.body;
+    const { oId, status } = req.body;
     if (!oId || !status) {
-      return res.json({ message: "All filled must be required" });
-    } else {
-      let currentOrder = orderModel.findByIdAndUpdate(oId, {
-        status: status,
-        updatedAt: Date.now(),
-      }, { new: true });
-      currentOrder.exec(async (err, result) => {
-        if (err) console.error("[OrderController] postUpdateOrder exec error:", err);
-        
-        if (status === "Shipped" && result) {
-          const userObj = await userModel.findById(result.user);
-          if (userObj && userObj.email) {
-            EmailService.sendOrderShipped(userObj.email, result._id);
-          }
-        }
-        
-        return res.json({ success: "Order updated successfully" });
-      });
+      return res.status(400).json({ error: "Order ID and status are required" });
+    }
+    try {
+      await orderStatusService.changeStatus({ orderId: oId, to: status, actor: adminActor(req), force: true });
+      return res.json({ success: "Order updated successfully" });
+    } catch (err) {
+      if (err instanceof orderStatusService.OrderStatusError) return statusErrorResponse(res, err);
+      console.error("[OrderController] postUpdateOrder error:", err);
+      return res.status(500).json({ error: "Failed to update order" });
     }
   }
 
@@ -304,6 +334,7 @@ class Order {
         .populate("allProduct.id", "pName pImages pPrice")
         .populate("user", "name email");
       if (!order) return res.status(404).json({ error: "Order not found" });
+      if (!(await canAccessOrder(req, order))) return res.status(403).json({ error: "Access denied" });
       return res.json({ order });
     } catch (err) {
       console.error(err);
@@ -316,21 +347,40 @@ class Order {
     const { oId, status, paymentStatus, shipmentTrackingId, refundStatus } = req.body;
     if (!oId) return res.status(400).json({ error: "Order ID required" });
     try {
-      const updateFields = {};
-      if (status) updateFields.status = status;
-      if (paymentStatus) updateFields.paymentStatus = paymentStatus;
-      if (shipmentTrackingId !== undefined) updateFields.shipmentTrackingId = shipmentTrackingId;
-      if (refundStatus) updateFields.refundStatus = refundStatus;
+      const existing = await orderModel.findById(oId).select("_id status");
+      if (!existing) return res.status(404).json({ error: "Order not found" });
 
-      const updated = await orderModel.findByIdAndUpdate(
-        oId,
-        { $set: updateFields },
-        { new: true }
-      ).populate("user", "name email");
+      // Payment / refund fields (manual admin corrections)
+      const otherFields = {};
+      if (paymentStatus) {
+        const ps = orderStatusService.normalizePaymentStatus(paymentStatus);
+        if (!ps) return res.status(400).json({ error: `Unknown payment status "${paymentStatus}"` });
+        otherFields.paymentStatus = ps;
+      }
+      if (refundStatus) otherFields.refundStatus = refundStatus;
+      if (Object.keys(otherFields).length) {
+        await orderModel.updateOne({ _id: oId }, { $set: otherFields });
+      }
 
-      if (!updated) return res.status(404).json({ error: "Order not found" });
+      // Fulfilment status + tracking: shared rules, history, restock, customer email, Telegram refresh.
+      // Admins may override the normal order of steps (force).
+      if (status || shipmentTrackingId !== undefined) {
+        await orderStatusService.changeStatus({
+          orderId: oId,
+          to: status || orderStatusService.normalizeStatus(existing.status) || "PENDING",
+          actor: adminActor(req),
+          trackingId: shipmentTrackingId,
+          force: true,
+        });
+      }
+      if (!status && Object.keys(otherFields).length) {
+        require("../services/telegram/notifier").refreshOrderMessage(oId);
+      }
+
+      const updated = await orderModel.findById(oId).populate("user", "name email");
       return res.json({ success: "Order updated", order: updated });
     } catch (err) {
+      if (err instanceof orderStatusService.OrderStatusError) return statusErrorResponse(res, err);
       console.error(err);
       return res.status(500).json({ error: "Failed to update order" });
     }
@@ -346,6 +396,7 @@ class Order {
         .populate("allProduct.id", "pName pImages pPrice")
         .populate("user", "name email");
       if (!order) return res.status(404).json({ error: "Order not found" });
+      if (!(await canAccessOrder(req, order))) return res.status(403).json({ error: "Access denied" });
 
       const invoiceData = {
         invoiceNumber: `INV-${order._id.toString().slice(-8).toUpperCase()}`,

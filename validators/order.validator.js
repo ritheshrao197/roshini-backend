@@ -1,4 +1,5 @@
 const { z } = require("zod");
+const { normalizeStatus, normalizePaymentStatus } = require("../services/order/orderStatusService");
 
 const objectIdRegex = /^[0-9a-fA-F]{24}$/;
 const objectIdSchema = z.string().regex(objectIdRegex, "Invalid MongoDB ObjectId");
@@ -28,8 +29,15 @@ const createOrderSchema = z.object({
 
 const updateOrderSchema = z.object({
   oId: objectIdSchema,
-  status: z.enum(["Not processed", "Processing", "Shipped", "Delivered", "Cancelled"]).optional(),
-  paymentStatus: z.enum(["Pending", "Paid", "Failed", "Refunded"]).optional(),
+  // Canonical values (CONFIRMED, PACKED, ...) and older labels ("Shipped", "Paid", ...) are both accepted
+  status: z
+    .string()
+    .refine((v) => !!normalizeStatus(v), { message: "Unknown order status" })
+    .optional(),
+  paymentStatus: z
+    .string()
+    .refine((v) => !!normalizePaymentStatus(v), { message: "Unknown payment status" })
+    .optional(),
   shipmentTrackingId: z.string().optional(),
   refundStatus: z.enum(["None", "Requested", "Processed"]).optional(),
 });

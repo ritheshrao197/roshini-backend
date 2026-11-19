@@ -5,7 +5,7 @@ require("dotenv").config({ path: path.resolve(__dirname, "../.env") });
 const orderModel = require("../models/orders");
 require("../models/products");
 require("../models/users");
-const telegramService = require("../services/telegramService");
+const telegramService = require("../services/telegram/notifier");
 
 async function runTest() {
   console.log("Connecting to MongoDB database...");

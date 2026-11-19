@@ -61,10 +61,35 @@ const orderSchema = new mongoose.Schema(
       enum: [
         "PENDING",
         "CONFIRMED",
+        "PACKED",
         "SHIPPED",
         "DELIVERED",
         "CANCELLED",
       ],
+    },
+    // Fulfilment status changes: who changed what, when (web admin, Telegram, or system)
+    statusHistory: [
+      {
+        from: String,
+        to: String,
+        at: { type: Date, default: Date.now },
+        source: { type: String, enum: ["admin", "telegram", "system"] },
+        userId: { type: ObjectId, ref: "users" },
+        telegramId: Number,
+        name: String,
+        note: String,
+        _id: false,
+      },
+    ],
+    // Set once stock has been returned for a cancelled order, so it is never restocked twice
+    stockRestored: {
+      type: Boolean,
+      default: false,
+    },
+    // The admin Telegram message for this order, edited in place as the order changes
+    telegram: {
+      chatId: String,
+      messageId: Number,
     },
     paymentStatus: {
       type: String,
