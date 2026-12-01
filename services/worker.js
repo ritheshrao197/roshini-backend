@@ -3,9 +3,12 @@ const logger = require("../config/logger");
 const EmailService = require("./emailService");
 const AuditLog = require("../models/auditLog");
 
-const { connection, queueAvailable } = require("../config/queue");
+const { connection } = require("../config/queue");
 
-if (queueAvailable && connection) {
+// Gate only on `connection` existing: at require time Redis is still "connecting",
+// so checking queueAvailable here would skip worker creation entirely. BullMQ
+// Workers wait for the connection themselves.
+if (connection) {
   // ── Email Worker ──
   const emailWorker = new Worker(
     "emailQueue",
